@@ -207,11 +207,16 @@ function showToast(msg) {
 }
 
 // ==================== THREE.JS SCENE & POST-PROCESSING ====================
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: true,
-  powerPreference: 'high-performance',
-});
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
+} catch (e) {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -225,18 +230,26 @@ scene.fog = new THREE.FogExp2(TIME_PRESETS.golden.fogColor, TIME_PRESETS.golden.
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.25, 22000);
 
-const composer = new EffectComposer(renderer);
-const renderPass = new RenderPass(scene, camera);
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.36,
-  0.55,
-  0.88
-);
-const outputPass = new OutputPass();
-composer.addPass(renderPass);
-composer.addPass(bloomPass);
-composer.addPass(outputPass);
+let composer = null;
+let bloomPass = { enabled: false, strength: 0.36, resolution: new THREE.Vector2(window.innerWidth, window.innerHeight) };
+try {
+  composer = new EffectComposer(renderer);
+  const renderPass = new RenderPass(scene, camera);
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    0.36,
+    0.55,
+    0.88
+  );
+  const outputPass = new OutputPass();
+  composer.addPass(renderPass);
+  composer.addPass(bloomPass);
+  composer.addPass(outputPass);
+} catch (err) {
+  console.warn('Post-processing disabled, using direct renderer:', err);
+  composer = null;
+  bloomPass.enabled = false;
+}
 
 // Lighting & Sky
 const sky = createSkyDome();
@@ -263,23 +276,33 @@ sunLight.shadow.normalBias = 0.28;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
-// PMREM Environment map baked from our procedural sky dome
-const pmrem = new THREE.PMREMGenerator(renderer);
+// PMREM Environment map baked from our procedural sky dome (fault-tolerant)
+let pmrem = null;
 let currentEnvRT = null;
+try {
+  pmrem = new THREE.PMREMGenerator(renderer);
+} catch (err) {
+  console.warn('PMREMGenerator unavailable:', err);
+}
 function rebuildEnvMap() {
-  const envScene = new THREE.Scene();
-  const envSky = createSkyDome();
-  envSky.uniforms.uTopColor.value.copy(sky.uniforms.uTopColor.value);
-  envSky.uniforms.uMidColor.value.copy(sky.uniforms.uMidColor.value);
-  envSky.uniforms.uHorizonColor.value.copy(sky.uniforms.uHorizonColor.value);
-  envSky.uniforms.uSunColor.value.copy(sky.uniforms.uSunColor.value);
-  envSky.uniforms.uSunDir.value.copy(sky.uniforms.uSunDir.value);
-  envSky.uniforms.uNightMix.value = sky.uniforms.uNightMix.value;
-  envScene.add(envSky.mesh);
+  if (!pmrem) return;
+  try {
+    const envScene = new THREE.Scene();
+    const envSky = createSkyDome();
+    envSky.uniforms.uTopColor.value.copy(sky.uniforms.uTopColor.value);
+    envSky.uniforms.uMidColor.value.copy(sky.uniforms.uMidColor.value);
+    envSky.uniforms.uHorizonColor.value.copy(sky.uniforms.uHorizonColor.value);
+    envSky.uniforms.uSunColor.value.copy(sky.uniforms.uSunColor.value);
+    envSky.uniforms.uSunDir.value.copy(sky.uniforms.uSunDir.value);
+    envSky.uniforms.uNightMix.value = sky.uniforms.uNightMix.value;
+    envScene.add(envSky.mesh);
 
-  if (currentEnvRT) currentEnvRT.dispose();
-  currentEnvRT = pmrem.fromScene(envScene, 0.04);
-  scene.environment = currentEnvRT.texture;
+    if (currentEnvRT) currentEnvRT.dispose();
+    currentEnvRT = pmrem.fromScene(envScene, 0.04);
+    scene.environment = currentEnvRT.texture;
+  } catch (err) {
+    console.warn('Skipped env map rebuild:', err);
+  }
 }
 
 const audio = new CarAudioEngine();
@@ -330,13 +353,13 @@ function applyQuality(level) {
   const q = QUALITY_CONFIG[level] || QUALITY_CONFIG.medium;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
+  if (composer) composer.setSize(window.innerWidth, window.innerHeight);
   sunLight.shadow.mapSize.set(q.shadowSize, q.shadowSize);
   if (sunLight.shadow.map) {
     sunLight.shadow.map.dispose();
     sunLight.shadow.map = null;
   }
-  bloomPass.enabled = q.bloom;
+  bloomPass.enabled = Boolean(composer && q.bloom);
   if (mapApi) mapApi.setQuality(level);
 }
 
@@ -788,8 +811,10 @@ window.addEventListener('resize', () => {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
-  composer.setSize(w, h);
-  bloomPass.resolution.set(w, h);
+  if (composer) {
+    composer.setSize(w, h);
+    bloomPass.resolution.set(w, h);
+  }
 });
 
 // ==================== BOOT & MAIN LOOP ====================
@@ -865,7 +890,7 @@ function animate(now) {
   updateSunFollow();
   updateCamera(dt);
 
-  if (bloomPass.enabled) {
+  if (composer && bloomPass.enabled) {
     composer.render();
   } else {
     renderer.render(scene, camera);
@@ -875,10 +900,14 @@ function animate(now) {
 async function init() {
   startBtn.disabled = true;
   try {
-    applyAtmosphere('golden');
+    loadingStatus.textContent = 'Loading anandnagar_map.geojson…';
     mapApi = await loadAnandNagarMap(scene, './anandnagar_map.geojson');
+
+    loadingStatus.textContent = 'Applying atmosphere & lighting…';
+    applyAtmosphere('golden');
     applyQuality('medium');
 
+    loadingStatus.textContent = 'Spawning vehicles on NH-24…';
     vehicleCtrl = new VehicleController(scene, state.selectedCar);
     vehicleCtrl.placeAt(mapApi.spawnPoint);
     vehicleNameLabel.textContent = VEHICLES[state.selectedCar].shortName;
@@ -886,8 +915,10 @@ async function init() {
 
     loadingStatus.textContent = `Loaded real map: ${mapApi.stats.roads} roads • ${mapApi.stats.bridges} NH-24 bridges • ${mapApi.stats.buildings} buildings • ${mapApi.stats.water} water bodies`;
     startBtn.disabled = false;
+    window.__NH24_READY__ = true;
   } catch (err) {
     console.error(err);
+    loadingStatus.style.color = '#fca5a5';
     loadingStatus.textContent = `Error loading map: ${err.message}`;
   }
 }

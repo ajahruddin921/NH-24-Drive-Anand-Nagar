@@ -6,15 +6,39 @@
   <meta name="theme-color" content="#0d1117" />
   <title>NH-24 Drive: Anand Nagar</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23076a3b'/><rect x='6' y='6' width='52' height='52' rx='10' fill='none' stroke='%23ffffff' stroke-width='4'/><text x='32' y='40' text-anchor='middle' font-family='sans-serif' font-size='20' font-weight='800' fill='%23fde047'>NH24</text></svg>" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
+  <script>
+    (function () {
+      window.__NH24_READY__ = false;
+      function showBootError(msg) {
+        var el = document.getElementById('loading-status');
+        if (el && !window.__NH24_READY__) {
+          el.style.color = '#fca5a5';
+          el.textContent = msg;
+        }
+      }
+      window.addEventListener('error', function (e) {
+        showBootError('Load error: ' + (e.message || 'Failed to load script/module'));
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        var reason = e.reason && e.reason.message ? e.reason.message : String(e.reason || 'Unknown error');
+        showBootError('Error: ' + reason);
+      });
+      setTimeout(function () {
+        if (window.__NH24_READY__) return;
+        if (location.protocol === 'file:') {
+          showBootError('Run a local server (python3 -m http.server 8765) — file:// blocks GeoJSON fetch.');
+        } else {
+          showBootError('Still loading… check internet access for Three.js CDN (cdn.jsdelivr.net) or reload.');
+        }
+      }, 7000);
+    })();
+  </script>
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
       }
     }
   </script>

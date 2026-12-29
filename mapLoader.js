@@ -374,11 +374,21 @@ function createSignTexture(titleTop, lines, badgeText = 'NH-24') {
   ctx.lineWidth = 14;
   ctx.strokeRect(18, 18, w - 36, h - 36);
 
-  // NH Shield box (top-left)
+  // NH Shield box (top-left, compatible with older WebViews without roundRect)
   if (badgeText) {
     ctx.fillStyle = '#facc15';
+    const sx = 48, sy = 46, sw = 170, sh = 74, sr = 14;
     ctx.beginPath();
-    ctx.roundRect(48, 46, 170, 74, 14);
+    ctx.moveTo(sx + sr, sy);
+    ctx.lineTo(sx + sw - sr, sy);
+    ctx.quadraticCurveTo(sx + sw, sy, sx + sw, sy + sr);
+    ctx.lineTo(sx + sw, sy + sh - sr);
+    ctx.quadraticCurveTo(sx + sw, sy + sh, sx + sw - sr, sy + sh);
+    ctx.lineTo(sx + sr, sy + sh);
+    ctx.quadraticCurveTo(sx, sy + sh, sx, sy + sh - sr);
+    ctx.lineTo(sx, sy + sr);
+    ctx.quadraticCurveTo(sx, sy, sx + sr, sy);
+    ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 5;

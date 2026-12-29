@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1117" />
+  <title>NH-24 Drive: Anand Nagar</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23076a3b'/><rect x='6' y='6' width='52' height='52' rx='10' fill='none' stroke='%23ffffff' stroke-width='4'/><text x='32' y='40' text-anchor='middle' font-family='sans-serif' font-size='20' font-weight='800' fill='%23fde047'>NH24</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-root">
+    <!-- Fullscreen Three.js Canvas -->
+    <canvas id="game-canvas" aria-label="NH-24 Drive 3D viewport"></canvas>
+
+    <!-- Loading / Start Overlay -->
+    <section id="start-overlay" class="overlay-screen" aria-labelledby="game-title">
+      <div class="start-card glass-panel">
+        <div class="highway-shield-row">
+          <span class="nh-shield">NH-24</span>
+          <span class="nh-badge">UTTAR PRADESH</span>
+        </div>
+        <h1 id="game-title" class="game-title">NH-24 Drive:<br /><span>Anand Nagar</span></h1>
+        <p class="start-subtitle">
+          Open-world 3D driving built directly from real GPS footprints of Anand Nagar, Pharenda &amp; Jungaiya Chauraha.
+        </p>
+
+        <div class="vehicle-pick-grid" role="group" aria-label="Choose starting vehicle">
+          <button type="button" class="vehicle-pick-btn active" data-start-car="thar">
+            <span class="pick-tag">4x4 SUV</span>
+            <strong>Mahindra Thar Roxx</strong>
+            <small>High clearance • Off-road ready</small>
+          </button>
+          <button type="button" class="vehicle-pick-btn" data-start-car="m5">
+            <span class="pick-tag">SPORTS SEDAN</span>
+            <strong>BMW M5 Competition</strong>
+            <small>Rapid acceleration • Drift tuned</small>
+          </button>
+        </div>
+
+        <button type="button" id="start-btn" class="primary-cta">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+          Start Driving
+        </button>
+
+        <div id="loading-status" class="loading-status" role="status" aria-live="polite">
+          Loading real-world GeoJSON map…
+        </div>
+
+        <p class="start-hint">
+          Desktop: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrows • <kbd>C</kbd> Camera • <kbd>V</kbd> Car • <kbd>L</kbd> Lights • <kbd>H</kbd> Horn • <kbd>R</kbd> Reset
+        </p>
+      </div>
+    </section>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hud-layer" hidden>
+      <!-- Top-Left: Live Circular Mini-Map -->
+      <div class="hud-top-left">
+        <div class="minimap-wrap glass-panel" aria-label="Live GPS radar mini-map">
+          <canvas id="minimap-canvas" width="180" height="180"></canvas>
+          <span class="minimap-north" aria-hidden="true">N</span>
+          <div class="minimap-loc" id="location-label">NH-24 • Jungaiya Chauraha</div>
+        </div>
+      </div>
+
+      <!-- Top-Center: Active Vehicle & Surface Pill -->
+      <div class="hud-top-center">
+        <div class="status-pill glass-panel">
+          <span id="vehicle-name-label" class="pill-vehicle">Thar Roxx</span>
+          <span class="pill-divider" aria-hidden="true"></span>
+          <span id="surface-label" class="pill-surface">ASPHALT</span>
+        </div>
+      </div>
+
+      <!-- Top-Right: Quick Action Buttons -->
+      <div class="hud-top-right">
+        <button type="button" id="btn-switch-car" class="hud-chip glass-panel" title="Switch Car (V)" aria-label="Switch car">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11m-14 0h14m-14 0a1.5 1.5 0 0 0-1.5 1.5V17a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h11v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-4.5A1.5 1.5 0 0 0 19 11M7.5 14h.01M16.5 14h.01" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="chip-label">Switch Car</span>
+        </button>
+
+        <button type="button" id="btn-camera" class="hud-chip glass-panel" title="Switch Camera (C)" aria-label="Switch camera view">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h2l1.5-2h5L16 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7zm8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          <span id="camera-label" class="chip-label">Chase</span>
+        </button>
+
+        <button type="button" id="btn-settings" class="hud-icon-btn glass-panel" title="Settings" aria-label="Open settings" command="show-modal" commandfor="settings-dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <!-- Bottom-Center: Digital Speedometer & Car Utility Controls -->
+      <div class="hud-bottom-center">
+        <div class="cluster-bar glass-panel">
+          <button type="button" id="btn-lights" class="cluster-toggle" aria-pressed="false" title="Headlights (L)" aria-label="Toggle headlights">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6C5 6 3 9 3 12s2 6 6 6h2V6H9zm5 2h6m-6 4h7m-7 4h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Lights</span>
+          </button>
+
+          <div class="speedo-block" aria-live="off">
+            <div class="speedo-row">
+              <span id="speed-value" class="speed-value">0</span>
+              <span class="speed-unit">KM/H</span>
+            </div>
+            <div class="rpm-bar-track" aria-hidden="true">
+              <div id="rpm-bar-fill" class="rpm-bar-fill"></div>
+            </div>
+          </div>
+
+          <div id="gear-value" class="gear-badge" aria-label="Current gear">N</div>
+
+          <button type="button" id="btn-horn" class="cluster-toggle" title="Horn (H)" aria-label="Honk horn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a1 1 0 0 1 1-1h3l5-4v12l-5-4H5a1 1 0 0 1-1-1zm12.5-3.5a3.5 3.5 0 0 1 0 5m2.5-7.5a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Horn</span>
+          </button>
+
+          <button type="button" id="btn-reset" class="cluster-toggle" title="Reset to nearest road (R)" aria-label="Reset car on nearest road">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom-Left: Steering Controls (Buttons OR Interactive Wheel) -->
+      <div class="hud-bottom-left" id="steer-controls">
+        <div id="steer-buttons" class="steer-btn-group">
+          <button type="button" id="btn-left" class="touch-pad glass-panel" aria-label="Steer left">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button type="button" id="btn-right" class="touch-pad glass-panel" aria-label="Steer right">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <div id="steer-wheel-wrap" class="steer-wheel-wrap" hidden>
+          <div id="steer-wheel" class="steer-wheel" role="slider" aria-label="Interactive steering wheel" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <svg viewBox="0 0 160 160" aria-hidden="true">
+              <defs>
+                <linearGradient id="wheelMetal" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#94a3b8"/>
+                  <stop offset="50%" stop-color="#334155"/>
+                  <stop offset="100%" stop-color="#0f172a"/>
+                </linearGradient>
+              </defs>
+              <circle cx="80" cy="80" r="66" fill="none" stroke="rgba(15,23,42,0.88)" stroke-width="18"/>
+              <circle cx="80" cy="80" r="66" fill="none" stroke="rgba(148,163,184,0.38)" stroke-width="2"/>
+              <rect x="75" y="6" width="10" height="16" rx="3" fill="#f59e0b"/>
+              <path d="M22 76 L62 76 L66 90 L22 92 Z" fill="url(#wheelMetal)"/>
+              <path d="M138 76 L98 76 L94 90 L138 92 Z" fill="url(#wheelMetal)"/>
+              <path d="M70 96 L90 96 L88 144 L72 144 Z" fill="url(#wheelMetal)"/>
+              <circle cx="80" cy="80" r="24" fill="#111827" stroke="#64748b" stroke-width="2.5"/>
+              <text x="80" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#f59e0b" font-family="Chakra Petch, sans-serif">NH24</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Right: Brake/Reverse & Accelerate Pedals -->
+      <div class="hud-bottom-right">
+        <div class="pedal-group">
+          <button type="button" id="btn-brake" class="pedal-btn brake-pedal glass-panel" aria-label="Brake or reverse">
+            <span class="pedal-ribs" aria-hidden="true"></span>
+            <span class="pedal-text">BRAKE<br /><small>REV</small></span>
+          </button>
+          <button type="button" id="btn-gas" class="pedal-btn gas-pedal glass-panel" aria-label="Accelerate">
+            <span class="pedal-ribs" aria-hidden="true"></span>
+            <span class="pedal-text">GAS<br /><small>FWD</small></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Transient toast notification -->
+      <div id="hud-toast" class="hud-toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- Native Settings Modal Dialog -->
+    <dialog id="settings-dialog" class="settings-dialog glass-panel" closedby="any" aria-labelledby="settings-title">
+      <div class="dialog-header">
+        <h1 id="settings-title">Drive Settings</h1>
+        <form method="dialog">
+          <button type="submit" class="dialog-close-btn" aria-label="Close settings">✕</button>
+        </form>
+      </div>
+
+      <div class="settings-body">
+        <fieldset class="setting-group">
+          <legend>Control Style</legend>
+          <div class="segmented-row" data-setting="controlStyle">
+            <button type="button" class="seg-btn active" data-value="buttons">Left / Right Buttons</button>
+            <button type="button" class="seg-btn" data-value="wheel">Steering Wheel</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="setting-group">
+          <legend>Time &amp; Atmosphere</legend>
+          <div class="segmented-row three-col" data-setting="timeOfDay">
+            <button type="button" class="seg-btn active" data-value="golden">Golden Hour</button>
+            <button type="button" class="seg-btn" data-value="day">Clear Day</button>
+            <button type="button" class="seg-btn" data-value="night">Night</button>
+          </div>
+          <label class="toggle-row">
+            <span>Wet Road Reflections</span>
+            <input type="checkbox" id="toggle-wet-roads" />
+            <span class="toggle-switch" aria-hidden="true"></span>
+          </label>
+        </fieldset>
+
+        <fieldset class="setting-group">
+          <legend>Graphics Quality</legend>
+          <div class="segmented-row three-col" data-setting="quality">
+            <button type="button" class="seg-btn" data-value="low">Low</button>
+            <button type="button" class="seg-btn active" data-value="medium">Medium</button>
+            <button type="button" class="seg-btn" data-value="high">High</button>
+          </div>
+          <p class="setting-note">Adjusts shadow resolution, bloom intensity, pixel ratio, and instanced foliage density.</p>
+        </fieldset>
+
+        <fieldset class="setting-group">
+          <legend>Audio</legend>
+          <label class="toggle-row">
+            <span>Engine, Tires &amp; Horn Audio</span>
+            <input type="checkbox" id="toggle-audio" checked />
+            <span class="toggle-switch" aria-hidden="true"></span>
+          </label>
+        </fieldset>
+      </div>
+
+      <form method="dialog" class="dialog-footer">
+        <button type="submit" class="primary-cta dialog-done-btn" autofocus>Resume Drive</button>
+      </form>
+    </dialog>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

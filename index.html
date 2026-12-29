@@ -29,7 +29,7 @@
         if (location.protocol === 'file:') {
           showBootError('Run a local server (python3 -m http.server 8765) — file:// blocks GeoJSON fetch.');
         } else {
-          showBootError('Still loading… check internet access for Three.js CDN (cdn.jsdelivr.net) or reload.');
+          showBootError('Still loading… please check that ./vendor/three/ and ./anandnagar_map.geojson are served, then reload.');
         }
       }, 7000);
     })();
@@ -37,8 +37,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
       }
     }
   </script>

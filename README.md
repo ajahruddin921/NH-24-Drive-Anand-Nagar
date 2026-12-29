@@ -1,6 +1,6 @@
 # NH-24 Drive: Anand Nagar
 
-A hyper-realistic 3D open-world car driving web game built with **Three.js** (ES modules via CDN), `EffectComposer`, `UnrealBloomPass`, and `ACESFilmicToneMapping`. Every road, elevated bridge, building, pond/basin, and forest polygon is generated strictly from real-world GPS coordinates in `anandnagar_map.geojson` (centered on **Anand Nagar / Pharenda, NH-24, Uttar Pradesh**).
+A hyper-realistic 3D open-world car driving web game built with **Three.js** (`0.170.0`, ES modules bundled locally in `./vendor/three/` with zero external CDN dependencies), `EffectComposer`, `UnrealBloomPass`, and `ACESFilmicToneMapping`. Every road, elevated bridge, building, pond/basin, and forest polygon is generated strictly from real-world GPS coordinates in `anandnagar_map.geojson` (centered on **Anand Nagar / Pharenda, NH-24, Uttar Pradesh**).
 
 ## Features
 

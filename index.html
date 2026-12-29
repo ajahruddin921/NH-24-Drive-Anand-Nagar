@@ -60,17 +60,10 @@
           Open-world 3D driving built directly from real GPS footprints of Anand Nagar, Pharenda &amp; Jungaiya Chauraha.
         </p>
 
-        <div class="vehicle-pick-grid" role="group" aria-label="Choose starting vehicle">
-          <button type="button" class="vehicle-pick-btn active" data-start-car="thar">
-            <span class="pick-tag">4x4 SUV</span>
-            <strong>Mahindra Thar Roxx</strong>
-            <small>High clearance • Off-road ready</small>
-          </button>
-          <button type="button" class="vehicle-pick-btn" data-start-car="m5">
-            <span class="pick-tag">SPORTS SEDAN</span>
-            <strong>BMW M5 Competition</strong>
-            <small>Rapid acceleration • Drift tuned</small>
-          </button>
+        <div class="hero-car-badge">
+          <span class="pick-tag">SOLE HERO CAR</span>
+          <strong>BMW M5 Competition</strong>
+          <small>Chalk Metallic • Gloss-Black M Wheels • 60Hz Realistic Physics</small>
         </div>
 
         <button type="button" id="start-btn" class="primary-cta">
@@ -83,7 +76,7 @@
         </div>
 
         <p class="start-hint">
-          Desktop: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrows • <kbd>C</kbd> Camera • <kbd>V</kbd> Car • <kbd>L</kbd> Lights • <kbd>H</kbd> Horn • <kbd>R</kbd> Reset
+          Desktop: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrows • <kbd>C</kbd> Camera • <kbd>L</kbd> Lights • <kbd>H</kbd> Horn • <kbd>R</kbd> Reset
         </p>
       </div>
     </section>
@@ -99,22 +92,19 @@
         </div>
       </div>
 
-      <!-- Top-Center: Active Vehicle & Surface Pill -->
+      <!-- Top-Center: Active Vehicle, Surface & FPS Pill -->
       <div class="hud-top-center">
         <div class="status-pill glass-panel">
-          <span id="vehicle-name-label" class="pill-vehicle">Thar Roxx</span>
+          <span id="vehicle-name-label" class="pill-vehicle">BMW M5 Comp</span>
           <span class="pill-divider" aria-hidden="true"></span>
           <span id="surface-label" class="pill-surface">ASPHALT</span>
+          <span class="pill-divider" aria-hidden="true"></span>
+          <span id="fps-label" class="pill-fps">60 FPS</span>
         </div>
       </div>
 
       <!-- Top-Right: Quick Action Buttons -->
       <div class="hud-top-right">
-        <button type="button" id="btn-switch-car" class="hud-chip glass-panel" title="Switch Car (V)" aria-label="Switch car">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11m-14 0h14m-14 0a1.5 1.5 0 0 0-1.5 1.5V17a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h11v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-4.5A1.5 1.5 0 0 0 19 11M7.5 14h.01M16.5 14h.01" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="chip-label">Switch Car</span>
-        </button>
-
         <button type="button" id="btn-camera" class="hud-chip glass-panel" title="Switch Camera (C)" aria-label="Switch camera view">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h2l1.5-2h5L16 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7zm8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
           <span id="camera-label" class="chip-label">Chase</span>
@@ -235,7 +225,7 @@
             <button type="button" class="seg-btn" data-value="night">Night</button>
           </div>
           <label class="toggle-row">
-            <span>Wet Road Reflections</span>
+            <span>Wet Roads &amp; Rain</span>
             <input type="checkbox" id="toggle-wet-roads" />
             <span class="toggle-switch" aria-hidden="true"></span>
           </label>

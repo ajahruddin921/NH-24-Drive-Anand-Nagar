@@ -5,70 +5,74 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { loadAnandNagarMap } from './mapLoader.js';
-import { VEHICLES, VEHICLE_ORDER, VehicleController } from './vehicles.js';
+import { VEHICLES, VehicleController } from './vehicles.js';
+import { createTrafficSystem } from './traffic.js';
 import { CarAudioEngine } from './audio.js';
 
-// ==================== TIME / ATMOSPHERE PRESETS ====================
+// ==================== NATURAL CINEMATIC ATMOSPHERE PRESETS ====================
 const TIME_PRESETS = {
   golden: {
-    sunDir: new THREE.Vector3(-0.78, 0.25, -0.56).normalize(),
-    sunColor: 0xffc67d,
-    sunIntensity: 3.1,
-    hemiSky: 0xffe0b2,
-    hemiGround: 0x4f4434,
+    sunDir: new THREE.Vector3(-0.76, 0.23, -0.58).normalize(),
+    sunColor: 0xffd299,
+    sunIntensity: 2.85,
+    hemiSky: 0xd9cab4,
+    hemiGround: 0x4b4232,
     hemiIntensity: 1.05,
-    fogColor: 0xdca778,
-    fogDensity: 0.00055,
-    exposure: 1.05,
-    skyTop: 0x264878,
-    skyMid: 0xc27a57,
-    skyHorizon: 0xf7c582,
-    sunGlow: 0xffe4ad,
+    ambientIntensity: 0.28,
+    fogColor: 0xcfb292,
+    fogDensity: 0.00058,
+    exposure: 1.02,
+    skyTop: 0x3b5f88,
+    skyMid: 0xb88b68,
+    skyHorizon: 0xead0ad,
+    sunGlow: 0xffe6ba,
     night: false,
     autoLights: false,
-    bloomStrength: 0.36,
+    bloomStrength: 0.24,
   },
   day: {
-    sunDir: new THREE.Vector3(0.45, 0.82, -0.35).normalize(),
-    sunColor: 0xfff8e7,
-    sunIntensity: 2.9,
-    hemiSky: 0xaed8ff,
-    hemiGround: 0x5c6449,
-    hemiIntensity: 1.15,
-    fogColor: 0xc6dff2,
-    fogDensity: 0.00036,
-    exposure: 0.98,
-    skyTop: 0x1e64b7,
-    skyMid: 0x6baae3,
-    skyHorizon: 0xdbeeff,
+    sunDir: new THREE.Vector3(0.42, 0.84, -0.34).normalize(),
+    sunColor: 0xfff8eb,
+    sunIntensity: 2.75,
+    hemiSky: 0xbad5ec,
+    hemiGround: 0x555e44,
+    hemiIntensity: 1.12,
+    ambientIntensity: 0.3,
+    fogColor: 0xc7d6df,
+    fogDensity: 0.00038,
+    exposure: 0.96,
+    skyTop: 0x3a6f9e,
+    skyMid: 0x7ba6c9,
+    skyHorizon: 0xd3dde2,
     sunGlow: 0xffffff,
     night: false,
     autoLights: false,
-    bloomStrength: 0.22,
+    bloomStrength: 0.16,
   },
   night: {
     sunDir: new THREE.Vector3(-0.4, 0.55, -0.72).normalize(),
-    sunColor: 0xa4c8ff,
-    sunIntensity: 0.92,
-    hemiSky: 0x2a4578,
-    hemiGround: 0x111826,
-    hemiIntensity: 0.78,
-    fogColor: 0x0f1a2e,
-    fogDensity: 0.00062,
-    exposure: 1.24,
+    sunColor: 0x9abbe8,
+    sunIntensity: 0.82,
+    hemiSky: 0x263c68,
+    hemiGround: 0x101620,
+    hemiIntensity: 0.68,
+    ambientIntensity: 0.38,
+    fogColor: 0x0f1828,
+    fogDensity: 0.00068,
+    exposure: 1.18,
     skyTop: 0x040710,
     skyMid: 0x0c172b,
-    skyHorizon: 0x1d2f4f,
+    skyHorizon: 0x1c2c4a,
     sunGlow: 0x93c5fd,
     night: true,
     autoLights: true,
-    bloomStrength: 0.6,
+    bloomStrength: 0.42,
   },
 };
 
 const QUALITY_CONFIG = {
-  low: { pixelRatio: 1.0, shadowSize: 512, bloom: false },
-  medium: { pixelRatio: 1.35, shadowSize: 1024, bloom: true },
+  low: { pixelRatio: 1.0, shadowSize: 1024, bloom: false },
+  medium: { pixelRatio: 1.35, shadowSize: 2048, bloom: true },
   high: { pixelRatio: 2.0, shadowSize: 2048, bloom: true },
 };
 
@@ -81,13 +85,13 @@ const CAMERA_MODES = [
 
 // ==================== PROCEDURAL SKY DOME ====================
 function createSkyDome() {
-  const geo = new THREE.SphereGeometry(18000, 32, 20);
+  const geo = new THREE.SphereGeometry(7200, 32, 20);
   const uniforms = {
-    uTopColor: { value: new THREE.Color(0x264878) },
-    uMidColor: { value: new THREE.Color(0xc27a57) },
-    uHorizonColor: { value: new THREE.Color(0xf7c582) },
-    uSunColor: { value: new THREE.Color(0xffe4ad) },
-    uSunDir: { value: new THREE.Vector3(-0.78, 0.25, -0.56).normalize() },
+    uTopColor: { value: new THREE.Color(0x3b5f88) },
+    uMidColor: { value: new THREE.Color(0xb88b68) },
+    uHorizonColor: { value: new THREE.Color(0xead0ad) },
+    uSunColor: { value: new THREE.Color(0xffe6ba) },
+    uSunDir: { value: new THREE.Vector3(-0.76, 0.23, -0.58).normalize() },
     uNightMix: { value: 0.0 },
   };
   const mat = new THREE.ShaderMaterial({
@@ -113,24 +117,22 @@ function createSkyDome() {
       void main() {
         vec3 dir = normalize(vWorldDir);
         float h = clamp(dir.y, 0.0, 1.0);
-        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.24, h));
-        col = mix(col, uTopColor, smoothstep(0.18, 0.78, h));
+        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.25, h));
+        col = mix(col, uTopColor, smoothstep(0.2, 0.8, h));
 
         float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-        float halo = pow(sunAmt, 10.0) * (1.0 - 0.55 * uNightMix);
-        float disc = smoothstep(0.9985, 0.9996, sunAmt) * (1.0 - 0.4 * uNightMix);
-        col += uSunColor * (halo * 0.48 + disc * 1.45);
+        float halo = pow(sunAmt, 12.0) * (1.0 - 0.6 * uNightMix);
+        float disc = smoothstep(0.9985, 0.9996, sunAmt) * (1.0 - 0.45 * uNightMix);
+        col += uSunColor * (halo * 0.42 + disc * 1.25);
 
-        // Crisp pinpoint stars at night (3D cell avoids horizon stretching)
         if (uNightMix > 0.2 && dir.y > 0.06) {
           vec3 p = dir * 165.0;
           vec3 cell = floor(p);
           vec3 local = fract(p) - 0.5;
           float h1 = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
           if (h1 > 0.9945) {
-            float d = length(local);
-            float star = smoothstep(0.24, 0.02, d);
-            col += vec3(0.88, 0.94, 1.0) * star * uNightMix * smoothstep(0.06, 0.28, dir.y) * 1.1;
+            float star = smoothstep(0.24, 0.02, length(local));
+            col += vec3(0.88, 0.94, 1.0) * star * uNightMix * smoothstep(0.06, 0.28, dir.y);
           }
         }
         gl_FragColor = vec4(col, 1.0);
@@ -138,6 +140,52 @@ function createSkyDome() {
     `,
   });
   return { mesh: new THREE.Mesh(geo, mat), uniforms };
+}
+
+// ==================== RAIN STREAK PARTICLES ====================
+function createRainSystem(scene) {
+  const count = 900;
+  const positions = new Float32Array(count * 6);
+  const meta = [];
+  for (let i = 0; i < count; i++) {
+    const x = (Math.random() - 0.5) * 90;
+    const y = Math.random() * 34;
+    const z = (Math.random() - 0.5) * 90;
+    meta.push({ x, y, z, speed: 24 + Math.random() * 10 });
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.LineBasicMaterial({
+    color: 0xcbd5e1,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+  const lines = new THREE.LineSegments(geo, mat);
+  lines.visible = false;
+  lines.frustumCulled = false;
+  scene.add(lines);
+
+  return {
+    setVisible(v) { lines.visible = Boolean(v); },
+    update(dt, center) {
+      if (!lines.visible) return;
+      const arr = geo.attributes.position.array;
+      for (let i = 0; i < count; i++) {
+        const m = meta[i];
+        m.y -= m.speed * dt;
+        if (m.y < 0) m.y += 34;
+        const idx = i * 6;
+        arr[idx] = center.x + m.x;
+        arr[idx + 1] = center.y + m.y;
+        arr[idx + 2] = center.z + m.z;
+        arr[idx + 3] = center.x + m.x - 0.15;
+        arr[idx + 4] = center.y + m.y - 1.25;
+        arr[idx + 5] = center.z + m.z;
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+  };
 }
 
 // ==================== DOM REFERENCES ====================
@@ -151,13 +199,13 @@ const minimapCtx = minimapCanvas.getContext('2d');
 const locationLabel = document.getElementById('location-label');
 const vehicleNameLabel = document.getElementById('vehicle-name-label');
 const surfaceLabel = document.getElementById('surface-label');
+const fpsLabel = document.getElementById('fps-label');
 const cameraLabel = document.getElementById('camera-label');
 const speedValue = document.getElementById('speed-value');
 const gearValue = document.getElementById('gear-value');
 const rpmBarFill = document.getElementById('rpm-bar-fill');
 const hudToast = document.getElementById('hud-toast');
 
-const btnSwitchCar = document.getElementById('btn-switch-car');
 const btnCamera = document.getElementById('btn-camera');
 const btnLights = document.getElementById('btn-lights');
 const btnHorn = document.getElementById('btn-horn');
@@ -179,7 +227,7 @@ const toggleAudio = document.getElementById('toggle-audio');
 // ==================== GAME STATE ====================
 const state = {
   started: false,
-  selectedCar: 'thar',
+  selectedCar: 'm5',
   cameraIndex: 0,
   timeOfDay: 'golden',
   wetRoads: false,
@@ -217,6 +265,7 @@ try {
 } catch (e) {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 }
+const maxAnisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 8);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -228,18 +277,19 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(TIME_PRESETS.golden.fogColor, TIME_PRESETS.golden.fogDensity);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.25, 22000);
+// Increased near plane (0.6) & trimmed far (8500) vastly improve depth precision so roads never clip terrain!
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.6, 8500);
 
 let composer = null;
-let bloomPass = { enabled: false, strength: 0.36, resolution: new THREE.Vector2(window.innerWidth, window.innerHeight) };
+let bloomPass = { enabled: false, strength: 0.24, resolution: new THREE.Vector2(window.innerWidth, window.innerHeight) };
 try {
   composer = new EffectComposer(renderer);
   const renderPass = new RenderPass(scene, camera);
   bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(window.innerWidth, window.innerHeight),
-    0.36,
-    0.55,
-    0.88
+    new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth / 2)), Math.max(1, Math.floor(window.innerHeight / 2))),
+    0.24,
+    0.48,
+    0.94 // High threshold: subtle bloom strictly on lamps, headlights & brake lights
   );
   const outputPass = new OutputPass();
   composer.addPass(renderPass);
@@ -251,32 +301,31 @@ try {
   bloomPass.enabled = false;
 }
 
-// Lighting & Sky
 const sky = createSkyDome();
 scene.add(sky.mesh);
 
-const hemiLight = new THREE.HemisphereLight(0xffe0b2, 0x4f4434, 1.15);
+const hemiLight = new THREE.HemisphereLight(0xd9cab4, 0x4b4232, 1.05);
 scene.add(hemiLight);
 
-const ambientFill = new THREE.AmbientLight(0xdce8ff, 0.34);
+const ambientFill = new THREE.AmbientLight(0xdce6f5, 0.28);
 scene.add(ambientFill);
 
-const sunLight = new THREE.DirectionalLight(0xffc67d, 3.1);
+// One low Golden Hour directional sun casting crisp 2048x2048 PCFSoftShadowMap shadows
+const sunLight = new THREE.DirectionalLight(0xffd299, 2.85);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 10;
 sunLight.shadow.camera.far = 340;
-const shadowBound = 68;
+const shadowBound = 72;
 sunLight.shadow.camera.left = -shadowBound;
 sunLight.shadow.camera.right = shadowBound;
 sunLight.shadow.camera.top = shadowBound;
 sunLight.shadow.camera.bottom = -shadowBound;
-sunLight.shadow.bias = -0.0014;
-sunLight.shadow.normalBias = 0.28;
+sunLight.shadow.bias = -0.0012;
+sunLight.shadow.normalBias = 0.24;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
-// PMREM Environment map baked from our procedural sky dome (fault-tolerant)
 let pmrem = null;
 let currentEnvRT = null;
 try {
@@ -305,10 +354,12 @@ function rebuildEnvMap() {
   }
 }
 
+const rainSystem = createRainSystem(scene);
 const audio = new CarAudioEngine();
 let mapApi = null;
+let trafficSys = null;
 let vehicleCtrl = null;
-let heroAngle = 0.45;
+let heroAngle = 0.55;
 const camSmoothPos = new THREE.Vector3();
 const camSmoothLook = new THREE.Vector3();
 let camInit = false;
@@ -323,7 +374,7 @@ function applyAtmosphere(presetKey) {
   hemiLight.color.setHex(p.hemiSky);
   hemiLight.groundColor.setHex(p.hemiGround);
   hemiLight.intensity = p.hemiIntensity;
-  ambientFill.intensity = p.night ? 0.4 : 0.28;
+  ambientFill.intensity = p.ambientIntensity;
   scene.fog.color.setHex(p.fogColor);
   scene.fog.density = p.fogDensity;
   renderer.toneMappingExposure = p.exposure;
@@ -339,12 +390,10 @@ function applyAtmosphere(presetKey) {
   rebuildEnvMap();
 
   if (mapApi) mapApi.setNightMode(p.night);
+  if (trafficSys) trafficSys.setNightMode(p.night);
   if (vehicleCtrl) {
-    if (p.autoLights) {
-      setHeadlights(true);
-    } else if (!state.headlightsOn) {
-      setHeadlights(false);
-    }
+    if (p.autoLights) setHeadlights(true);
+    else if (!state.headlightsOn) setHeadlights(false);
   }
 }
 
@@ -378,18 +427,6 @@ function setControlStyle(style) {
   steerWheelEl.style.transform = 'rotate(0deg)';
 }
 
-function cycleVehicle() {
-  if (!vehicleCtrl) return;
-  const idx = VEHICLE_ORDER.indexOf(vehicleCtrl.currentId);
-  const nextId = VEHICLE_ORDER[(idx + 1) % VEHICLE_ORDER.length];
-  const spec = vehicleCtrl.switchVehicle(nextId);
-  state.selectedCar = nextId;
-  audio.setProfile(spec.audioProfile);
-  audio.playClick(620);
-  vehicleNameLabel.textContent = spec.shortName;
-  showToast(`Switched to ${spec.name}`);
-}
-
 function cycleCamera() {
   state.cameraIndex = (state.cameraIndex + 1) % CAMERA_MODES.length;
   const mode = CAMERA_MODES[state.cameraIndex];
@@ -405,7 +442,7 @@ function resetCarToRoad() {
   vehicleCtrl.placeAt(pose);
   camInit = false;
   audio.playClick(420);
-  showToast('Car reset onto nearest road');
+  showToast('BMW M5 reset onto nearest road');
 }
 
 // ==================== MINI-MAP RADAR RENDERER ====================
@@ -414,7 +451,7 @@ function renderMiniMap(x, z, yaw) {
   const w = minimapCanvas.width;
   const h = minimapCanvas.height;
   const half = w / 2;
-  const scale = 0.145; // meters -> pixels (shows ~620m radius around car!)
+  const scale = 0.145;
 
   minimapCtx.clearRect(0, 0, w, h);
   minimapCtx.save();
@@ -422,11 +459,9 @@ function renderMiniMap(x, z, yaw) {
   minimapCtx.arc(half, half, half - 2, 0, Math.PI * 2);
   minimapCtx.clip();
 
-  // Radar background
   minimapCtx.fillStyle = 'rgba(10, 17, 28, 0.92)';
   minimapCtx.fillRect(0, 0, w, h);
 
-  // Subtle range ring
   minimapCtx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
   minimapCtx.lineWidth = 1;
   minimapCtx.beginPath();
@@ -438,37 +473,25 @@ function renderMiniMap(x, z, yaw) {
 
   const { woods, water, buildings, roads } = mapApi.miniMapData;
 
-  // Woods
-  minimapCtx.fillStyle = 'rgba(34, 92, 48, 0.55)';
+  minimapCtx.fillStyle = 'rgba(42, 92, 48, 0.55)';
   for (const ring of woods) {
     minimapCtx.beginPath();
-    ring.forEach((p, i) => {
-      if (i === 0) minimapCtx.moveTo(toMapX(p.x), toMapY(p.z));
-      else minimapCtx.lineTo(toMapX(p.x), toMapY(p.z));
-    });
+    ring.forEach((p, i) => (i === 0 ? minimapCtx.moveTo(toMapX(p.x), toMapY(p.z)) : minimapCtx.lineTo(toMapX(p.x), toMapY(p.z))));
     minimapCtx.closePath();
     minimapCtx.fill();
   }
 
-  // Water ponds
-  minimapCtx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+  minimapCtx.fillStyle = 'rgba(56, 160, 210, 0.58)';
   for (const ring of water) {
     minimapCtx.beginPath();
-    ring.forEach((p, i) => {
-      if (i === 0) minimapCtx.moveTo(toMapX(p.x), toMapY(p.z));
-      else minimapCtx.lineTo(toMapX(p.x), toMapY(p.z));
-    });
+    ring.forEach((p, i) => (i === 0 ? minimapCtx.moveTo(toMapX(p.x), toMapY(p.z)) : minimapCtx.lineTo(toMapX(p.x), toMapY(p.z))));
     minimapCtx.closePath();
     minimapCtx.fill();
   }
 
-  // Roads
   for (const r of roads) {
     minimapCtx.beginPath();
-    r.pts.forEach((p, i) => {
-      if (i === 0) minimapCtx.moveTo(toMapX(p.x), toMapY(p.z));
-      else minimapCtx.lineTo(toMapX(p.x), toMapY(p.z));
-    });
+    r.pts.forEach((p, i) => (i === 0 ? minimapCtx.moveTo(toMapX(p.x), toMapY(p.z)) : minimapCtx.lineTo(toMapX(p.x), toMapY(p.z))));
     if (r.isBridge) {
       minimapCtx.strokeStyle = '#fbbf24';
       minimapCtx.lineWidth = 4.2;
@@ -485,19 +508,14 @@ function renderMiniMap(x, z, yaw) {
     minimapCtx.stroke();
   }
 
-  // Exact GeoJSON Buildings
   minimapCtx.fillStyle = 'rgba(245, 158, 11, 0.75)';
   for (const ring of buildings) {
     minimapCtx.beginPath();
-    ring.forEach((p, i) => {
-      if (i === 0) minimapCtx.moveTo(toMapX(p.x), toMapY(p.z));
-      else minimapCtx.lineTo(toMapX(p.x), toMapY(p.z));
-    });
+    ring.forEach((p, i) => (i === 0 ? minimapCtx.moveTo(toMapX(p.x), toMapY(p.z)) : minimapCtx.lineTo(toMapX(p.x), toMapY(p.z))));
     minimapCtx.closePath();
     minimapCtx.fill();
   }
 
-  // Player directional arrow
   minimapCtx.translate(half, half);
   minimapCtx.rotate(-yaw);
   minimapCtx.fillStyle = '#f59e0b';
@@ -523,17 +541,17 @@ function updateCamera(dt) {
   if (!vehicleCtrl) return;
 
   if (!state.started) {
-    // Slow scenic hero orbit around the car on NH-24
+    // Showcase hero 3/4 orbit around the Chalk-Grey BMW M5 Competition
     heroAngle += dt * 0.14;
-    const dist = 8.4;
+    const dist = 7.4;
     const cp = vehicleCtrl.pos;
-    const ang = vehicleCtrl.yaw + Math.PI * 0.78 + Math.sin(heroAngle) * 0.45;
+    const ang = vehicleCtrl.yaw + Math.PI * 0.25 + Math.sin(heroAngle) * 0.55;
     camera.position.set(
       cp.x + Math.sin(ang) * dist,
-      cp.y + 2.55,
+      cp.y + 1.9,
       cp.z + Math.cos(ang) * dist
     );
-    camera.lookAt(cp.x - Math.sin(vehicleCtrl.yaw) * 4.5, cp.y + 1.45, cp.z - Math.cos(vehicleCtrl.yaw) * 4.5);
+    camera.lookAt(cp.x, cp.y + 0.85, cp.z);
     return;
   }
 
@@ -543,10 +561,10 @@ function updateCamera(dt) {
   root.updateMatrixWorld();
 
   if (mode === 'chase') {
-    const speedPull = Math.min(2.6, vehicleCtrl.speedKmh * 0.011);
+    const speedPull = Math.min(2.2, vehicleCtrl.speedKmh * 0.01);
     tmpWorldPos.set(sp.chaseOffset.x, sp.chaseOffset.y, sp.chaseOffset.z + speedPull).applyMatrix4(root.matrixWorld);
-    tmpWorldLook.set(0, sp.chaseLookY, -7.5).applyMatrix4(root.matrixWorld);
-    const lerp = Math.min(1, dt * 7.5);
+    tmpWorldLook.set(0, sp.chaseLookY, -8.5).applyMatrix4(root.matrixWorld);
+    const lerp = Math.min(1, dt * 7.8);
     if (!camInit) {
       camSmoothPos.copy(tmpWorldPos);
       camSmoothLook.copy(tmpWorldLook);
@@ -557,10 +575,10 @@ function updateCamera(dt) {
     }
     camera.position.copy(camSmoothPos);
     camera.lookAt(camSmoothLook);
-    camera.fov = 60 + Math.min(11, vehicleCtrl.speedKmh * 0.045);
+    camera.fov = 58 + Math.min(9, vehicleCtrl.speedKmh * 0.038);
     camera.updateProjectionMatrix();
   } else if (mode === 'wide') {
-    tmpWorldPos.set(0, 7.6, 15.8).applyMatrix4(root.matrixWorld);
+    tmpWorldPos.set(0, 7.6, 15.6).applyMatrix4(root.matrixWorld);
     tmpWorldLook.set(0, 1.4, -10).applyMatrix4(root.matrixWorld);
     const lerp = Math.min(1, dt * 5.2);
     if (!camInit) {
@@ -580,19 +598,18 @@ function updateCamera(dt) {
     tmpWorldLook.set(0, sp.hoodOffset.y - 0.1, -24).applyMatrix4(vehicleCtrl.rig.body.matrixWorld);
     camera.position.copy(tmpWorldPos);
     camera.lookAt(tmpWorldLook);
-    camera.fov = 68;
+    camera.fov = 66;
     camera.updateProjectionMatrix();
   } else if (mode === 'cockpit') {
     tmpWorldPos.copy(sp.cockpitOffset).applyMatrix4(vehicleCtrl.rig.body.matrixWorld);
     tmpWorldLook.copy(sp.cockpitLook).applyMatrix4(vehicleCtrl.rig.body.matrixWorld);
     camera.position.copy(tmpWorldPos);
     camera.lookAt(tmpWorldLook);
-    camera.fov = 72;
+    camera.fov = 70;
     camera.updateProjectionMatrix();
   }
 }
 
-// Keep directional shadow frustum & sky dome centered on the active car
 function updateSunFollow() {
   if (!vehicleCtrl) return;
   const p = TIME_PRESETS[state.timeOfDay] || TIME_PRESETS.golden;
@@ -600,9 +617,9 @@ function updateSunFollow() {
   sky.mesh.position.set(cp.x, 0, cp.z);
   sunLight.target.position.set(cp.x, cp.y, cp.z);
   sunLight.position.set(
-    cp.x + p.sunDir.x * 160,
-    cp.y + p.sunDir.y * 160,
-    cp.z + p.sunDir.z * 160
+    cp.x + p.sunDir.x * 165,
+    cp.y + p.sunDir.y * 165,
+    cp.z + p.sunDir.z * 165
   );
 }
 
@@ -629,7 +646,6 @@ bindHoldButton(btnRight, 'touchRight');
 bindHoldButton(btnGas, 'touchGas');
 bindHoldButton(btnBrake, 'touchBrake');
 
-// Horn hold button
 const hornStart = (e) => {
   e.preventDefault();
   audio.unlock();
@@ -647,16 +663,13 @@ btnHorn.addEventListener('pointerup', hornStop);
 btnHorn.addEventListener('pointercancel', hornStop);
 btnHorn.addEventListener('pointerleave', hornStop);
 
-// Interactive draggable On-Screen Steering Wheel
 let wheelDragging = false;
 let wheelStartAngle = 0;
 let wheelCurrentDeg = 0;
 
 function getPointerAngle(e) {
   const rect = steerWheelEl.getBoundingClientRect();
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-  return Math.atan2(e.clientY - cy, e.clientX - cx);
+  return Math.atan2(e.clientY - (rect.top + rect.height / 2), e.clientX - (rect.left + rect.width / 2));
 }
 
 steerWheelEl.addEventListener('pointerdown', (e) => {
@@ -669,37 +682,26 @@ steerWheelEl.addEventListener('pointerdown', (e) => {
 
 steerWheelEl.addEventListener('pointermove', (e) => {
   if (!wheelDragging) return;
-  const ang = getPointerAngle(e) - wheelStartAngle;
-  let deg = (ang * 180) / Math.PI;
-  // Normalize wrap-around
+  let deg = ((getPointerAngle(e) - wheelStartAngle) * 180) / Math.PI;
   while (deg > 180) deg -= 360;
   while (deg < -180) deg += 360;
   wheelCurrentDeg = THREE.MathUtils.clamp(deg, -110, 110);
-  // Left rotation = positive steer in our vehicle physics
   input.wheelSteer = -wheelCurrentDeg / 110;
   steerWheelEl.style.transform = `rotate(${wheelCurrentDeg}deg)`;
   steerWheelEl.setAttribute('aria-valuenow', String(Math.round(-input.wheelSteer * 100)));
 });
 
-const releaseWheel = () => {
-  wheelDragging = false;
-};
+const releaseWheel = () => { wheelDragging = false; };
 steerWheelEl.addEventListener('pointerup', releaseWheel);
 steerWheelEl.addEventListener('pointercancel', releaseWheel);
 
-// Keyboard support
 window.addEventListener('keydown', (e) => {
   if (settingsDialog.open) return;
   const code = e.code;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
-    e.preventDefault();
-  }
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
   input.keys.add(code);
-  if (!state.started) return;
-
-  if (e.repeat) return;
+  if (!state.started || e.repeat) return;
   if (code === 'KeyC') cycleCamera();
-  else if (code === 'KeyV') cycleVehicle();
   else if (code === 'KeyL') {
     setHeadlights(!state.headlightsOn);
     showToast(`Headlights ${state.headlightsOn ? 'ON' : 'OFF'}`);
@@ -720,8 +722,6 @@ window.addEventListener('keyup', (e) => {
   }
 });
 
-// HUD button bindings
-btnSwitchCar.addEventListener('click', () => { audio.unlock(); cycleVehicle(); });
 btnCamera.addEventListener('click', () => { audio.unlock(); cycleCamera(); });
 btnLights.addEventListener('click', () => {
   audio.unlock();
@@ -731,14 +731,12 @@ btnLights.addEventListener('click', () => {
 });
 btnReset.addEventListener('click', () => { audio.unlock(); resetCarToRoad(); });
 
-// Fallback open handler if browser lacks HTML Invoker Commands (`commandfor`)
 if (!('commandForElement' in HTMLButtonElement.prototype)) {
   btnSettings.addEventListener('click', () => {
     if (!settingsDialog.open) settingsDialog.showModal();
   });
 }
 
-// Fallback light-dismiss for browsers without <dialog closedby="any">
 if (!('closedBy' in HTMLDialogElement.prototype)) {
   let pressedOutside = false;
   const isOutside = (e) => {
@@ -746,12 +744,9 @@ if (!('closedBy' in HTMLDialogElement.prototype)) {
     return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
   };
   settingsDialog.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
-  settingsDialog.addEventListener('pointerup', (e) => {
-    if (pressedOutside && isOutside(e)) settingsDialog.close();
-  });
+  settingsDialog.addEventListener('pointerup', (e) => { if (pressedOutside && isOutside(e)) settingsDialog.close(); });
 }
 
-// Settings modal segmented buttons
 document.querySelectorAll('.segmented-row').forEach((row) => {
   const key = row.dataset.setting;
   row.addEventListener('click', (e) => {
@@ -771,27 +766,13 @@ document.querySelectorAll('.segmented-row').forEach((row) => {
 toggleWetRoads.addEventListener('change', () => {
   state.wetRoads = toggleWetRoads.checked;
   if (mapApi) mapApi.setWetness(state.wetRoads);
-  showToast(state.wetRoads ? 'Wet road reflections ON' : 'Dry asphalt restored');
+  rainSystem.setVisible(state.wetRoads);
+  showToast(state.wetRoads ? 'Wet roads & rain ON' : 'Dry road restored');
 });
 
 toggleAudio.addEventListener('change', () => {
   audio.unlock();
   audio.setEnabled(toggleAudio.checked);
-});
-
-// Start screen vehicle picker
-document.querySelectorAll('.vehicle-pick-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const carId = btn.dataset.startCar;
-    document.querySelectorAll('.vehicle-pick-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    state.selectedCar = carId;
-    if (vehicleCtrl) {
-      const spec = vehicleCtrl.switchVehicle(carId);
-      audio.setProfile(spec.audioProfile);
-      vehicleNameLabel.textContent = spec.shortName;
-    }
-  });
 });
 
 startBtn.addEventListener('click', () => {
@@ -802,52 +783,54 @@ startBtn.addEventListener('click', () => {
   startOverlay.classList.add('is-hidden');
   hudLayer.hidden = false;
   camInit = false;
-  showToast(`${VEHICLES[state.selectedCar].name} ready — Drive safe on NH-24!`);
+  showToast('BMW M5 Competition ready — Drive safe on NH-24!');
 });
 
 window.addEventListener('resize', () => {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const w = window.innerWidth, h = window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   if (composer) {
     composer.setSize(w, h);
-    bloomPass.resolution.set(w, h);
+    bloomPass.resolution.set(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
   }
 });
 
 // ==================== BOOT & MAIN LOOP ====================
 function gatherInput() {
   const k = input.keys;
-  const keyLeft = k.has('ArrowLeft') || k.has('KeyA');
-  const keyRight = k.has('ArrowRight') || k.has('KeyD');
-  const keyGas = k.has('ArrowUp') || k.has('KeyW');
-  const keyBrake = k.has('ArrowDown') || k.has('KeyS') || k.has('Space');
-
   let steer = 0;
-  if (keyLeft || input.touchLeft) steer += 1;
-  if (keyRight || input.touchRight) steer -= 1;
-  if (state.controlStyle === 'wheel' && Math.abs(input.wheelSteer) > 0.01) {
-    steer = input.wheelSteer;
-  }
-
+  if (k.has('ArrowLeft') || k.has('KeyA') || input.touchLeft) steer += 1;
+  if (k.has('ArrowRight') || k.has('KeyD') || input.touchRight) steer -= 1;
+  if (state.controlStyle === 'wheel' && Math.abs(input.wheelSteer) > 0.01) steer = input.wheelSteer;
   return {
     steer,
-    throttle: keyGas || input.touchGas,
-    brake: keyBrake || input.touchBrake,
+    throttle: k.has('ArrowUp') || k.has('KeyW') || input.touchGas,
+    brake: k.has('ArrowDown') || k.has('KeyS') || k.has('Space') || input.touchBrake,
   };
 }
 
 let lastTime = performance.now();
 let lastLocUpdate = 0;
+let fpsFrames = 0;
+let fpsTimer = 0;
 
 function animate(now) {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+  const rawDt = Math.max(0.001, (now - lastTime) / 1000);
+  const dt = Math.min(0.05, rawDt);
   lastTime = now;
 
-  // Smooth spring return on on-screen steering wheel when not dragging
+  fpsFrames++;
+  fpsTimer += rawDt;
+  if (fpsTimer >= 0.5) {
+    const fps = Math.round(fpsFrames / fpsTimer);
+    if (fpsLabel) fpsLabel.textContent = `${fps} FPS`;
+    fpsFrames = 0;
+    fpsTimer = 0;
+  }
+
   if (!wheelDragging && Math.abs(wheelCurrentDeg) > 0.2) {
     wheelCurrentDeg *= Math.exp(-9.5 * dt);
     if (Math.abs(wheelCurrentDeg) < 0.25) wheelCurrentDeg = 0;
@@ -856,13 +839,15 @@ function animate(now) {
   }
 
   if (mapApi) mapApi.update(dt);
+  if (trafficSys) trafficSys.update(dt, vehicleCtrl ? vehicleCtrl.pos : null);
 
   if (vehicleCtrl) {
+    rainSystem.update(dt, vehicleCtrl.pos);
     const driveInput = state.started && !settingsDialog.open
       ? gatherInput()
       : { steer: 0, throttle: false, brake: false };
 
-    const tel = vehicleCtrl.update(dt, driveInput, mapApi);
+    const tel = vehicleCtrl.update(dt, driveInput, mapApi, trafficSys);
     audio.update({
       speedKmh: tel.speedKmh,
       rpmNorm: tel.rpmNorm,
@@ -890,30 +875,27 @@ function animate(now) {
   updateSunFollow();
   updateCamera(dt);
 
-  if (composer && bloomPass.enabled) {
-    composer.render();
-  } else {
-    renderer.render(scene, camera);
-  }
+  if (composer && bloomPass.enabled) composer.render();
+  else renderer.render(scene, camera);
 }
 
 async function init() {
   startBtn.disabled = true;
   try {
     loadingStatus.textContent = 'Loading anandnagar_map.geojson…';
-    mapApi = await loadAnandNagarMap(scene, './anandnagar_map.geojson');
+    mapApi = await loadAnandNagarMap(scene, './anandnagar_map.geojson', { maxAnisotropy });
 
-    loadingStatus.textContent = 'Applying atmosphere & lighting…';
+    loadingStatus.textContent = 'Spawning traffic, pedestrians & lighting…';
+    trafficSys = createTrafficSystem(scene, mapApi);
     applyAtmosphere('golden');
     applyQuality('medium');
 
-    loadingStatus.textContent = 'Spawning vehicles on NH-24…';
-    vehicleCtrl = new VehicleController(scene, state.selectedCar);
+    vehicleCtrl = new VehicleController(scene, 'm5');
     vehicleCtrl.placeAt(mapApi.spawnPoint);
-    vehicleNameLabel.textContent = VEHICLES[state.selectedCar].shortName;
-    audio.setProfile(VEHICLES[state.selectedCar].audioProfile);
+    vehicleNameLabel.textContent = VEHICLES.m5.shortName;
+    audio.setProfile('sports');
 
-    loadingStatus.textContent = `Loaded real map: ${mapApi.stats.roads} roads • ${mapApi.stats.bridges} NH-24 bridges • ${mapApi.stats.buildings} buildings • ${mapApi.stats.water} water bodies`;
+    loadingStatus.textContent = `Loaded real map: ${mapApi.stats.roads} roads • ${mapApi.stats.bridges} bridges • ${mapApi.stats.buildings} buildings/houses • ${mapApi.stats.trees} trees • ${trafficSys.count.vehicles} AI vehicles • ${trafficSys.count.pedestrians} people`;
     startBtn.disabled = false;
     window.__NH24_READY__ = true;
   } catch (err) {
